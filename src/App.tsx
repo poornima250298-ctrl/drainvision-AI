@@ -29,7 +29,7 @@ import {
   Home,
 } from 'lucide-react';
 import { AppDatabase, Language, NavSection, Role, UserAccount } from './types';
-import { api } from './services/api';
+import { api, API_BASE, IS_API_CONFIGURED } from './services/api';
 import { NAV_LABELS, UI_TEXT } from './i18n/translations';
 import { LandingPage } from './components/LandingPage';
 import { OverviewDashboard } from './components/pages/OverviewDashboard';
@@ -86,8 +86,10 @@ export function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [retrying, setRetrying] = useState(false);
 
   const loadData = useCallback(async () => {
+    setRetrying(true);
     try {
       const data = await api.bootstrap();
       setDb(data);
@@ -95,6 +97,8 @@ export function App() {
       setLoadError('');
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to connect to DrainVision API server.');
+    } finally {
+      setRetrying(false);
     }
   }, []);
 
@@ -120,13 +124,36 @@ export function App() {
   if (loadError) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl border border-rose-200 p-8 max-w-md text-center space-y-4 shadow-sm">
+        <div className="bg-white rounded-2xl border border-rose-200 p-8 max-w-lg text-center space-y-4 shadow-sm">
           <h2 className="text-lg font-bold text-slate-900">Backend Connection Error</h2>
           <p className="text-sm text-slate-600">{loadError}</p>
-          <p className="text-xs text-slate-500">Ensure the API server is running via <code>npm run dev</code>.</p>
-          <button onClick={loadData} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold">
-            Retry Connection
-          </button>
+          <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3 text-left space-y-1">
+            <div><strong>Active API Base:</strong> <code>{API_BASE}</code></div>
+            {import.meta.env.PROD && !IS_API_CONFIGURED ? (
+              <div>
+                Set <code>VITE_API_BASE_URL</code> in Vercel Project Settings (e.g., <code>https://drainvision-ai-api.onrender.com</code>) and redeploy.
+              </div>
+            ) : (
+              <div>
+                If deployed on Render free tier, wait 20–40s for cold start and click Retry. For local dev, ensure the backend server is running on port 8000.
+              </div>
+            )}
+          </div>
+          <div className="flex justify-center gap-3">
+            <button
+              onClick={() => setShowLanding(true)}
+              className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50"
+            >
+              Back to Landing
+            </button>
+            <button
+              onClick={loadData}
+              disabled={retrying}
+              className="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-50"
+            >
+              {retrying ? 'Connecting...' : 'Retry Connection'}
+            </button>
+          </div>
         </div>
       </div>
     );

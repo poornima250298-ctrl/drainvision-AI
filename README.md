@@ -111,11 +111,38 @@ npm run dev
 npm run build
 ```
 
-### *(Optional)* Run Python FastAPI ML Service
+### *(Optional)* Run Python FastAPI ML Service Locally
 ```bash
 cd backend-python
 uvicorn main:app --reload --port 8000
 ```
+
+---
+
+## Production Deployment (Render Backend + Vercel Frontend)
+
+### 1. Deploy Python FastAPI Backend on Render
+1. Go to [Render Dashboard](https://dashboard.render.com/) → **New +** → **Web Service**.
+2. Connect your GitHub repository (`poornima250298-ctrl/drainvision-AI`).
+3. Configure the service (or use the included `render.yaml` Blueprint):
+   - **Root Directory:** `backend-python`
+   - **Runtime:** `Python 3`
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
+   - **Health Check Path:** `/health`
+4. Add Environment Variables in Render:
+   - `ALLOWED_ORIGINS` = `https://drainvision-ai.vercel.app`
+   - *(Optional)* `YOLO_MODEL_PATH`, `RISK_MODEL_PATH`, `WEATHER_API_KEY` when connecting real ML weights/APIs.
+5. Deploy and copy your Render service URL (e.g. `https://drainvision-ai-api.onrender.com`).
+6. Verify `https://<your-render-url>/health` returns `{"ok": true, ...}`.
+
+### 2. Connect Vercel Frontend to Render Backend
+1. Go to **Vercel Dashboard** → your **DrainVision AI** project → **Settings** → **Environment Variables**.
+2. Add:
+   - **Name:** `VITE_API_BASE_URL`
+   - **Value:** `https://<your-render-url>` (without a trailing slash or `/api`, e.g., `https://drainvision-ai-api.onrender.com`)
+   - **Environments:** Production, Preview, Development
+3. Trigger a **Redeploy** in Vercel so Vite bundles the `VITE_API_BASE_URL` environment variable into the frontend.
 
 ---
 

@@ -1,20 +1,49 @@
 import { AppDatabase } from '../types';
 
-const API_BASE = '/api';
+const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+export const API_BASE = RAW_BASE_URL ? `${RAW_BASE_URL}/api` : '/api';
+export const IS_API_CONFIGURED = Boolean(RAW_BASE_URL);
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(options?.headers || {}) },
-    ...options,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(err.error || 'Request failed');
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      headers: { 'Content-Type': 'application/json', ...(options?.headers || {}) },
+      ...options,
+    });
+  } catch {
+    throw new Error(
+      RAW_BASE_URL
+        ? `Unable to reach backend at ${RAW_BASE_URL}. If hosted on Render free tier, the service may be waking up—please retry in a few seconds.`
+        : 'Unable to reach the local /api backend. Ensure the API server is running or set VITE_API_BASE_URL for production.'
+    );
   }
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!res.ok) {
+    if (contentType.includes('application/json')) {
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(err.error || err.detail || `Request failed (${res.status})`);
+    }
+    if (import.meta.env.PROD && !RAW_BASE_URL) {
+      throw new Error(
+        'Production API URL is not configured. Set VITE_API_BASE_URL in Vercel Environment Variables to your Render backend URL.'
+      );
+    }
+    throw new Error(`Backend returned ${res.status} ${res.statusText}`);
+  }
+
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'Received non-JSON response from /api. Verify VITE_API_BASE_URL points to your FastAPI backend.'
+    );
+  }
+
   return res.json();
 }
 
 export const api = {
+  health: () => request<{ ok: boolean }>('/health'),
   bootstrap: () => request<AppDatabase>('/bootstrap'),
   resetDemo: (user?: string, role?: string) =>
     request<AppDatabase>('/reset-demo', { method: 'POST', body: JSON.stringify({ user, role }) }),
